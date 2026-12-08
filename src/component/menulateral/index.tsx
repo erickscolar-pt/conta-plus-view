@@ -6,7 +6,13 @@ import { useTutorialOptional } from "@/contexts/TutorialContext";
 import { useNovaMovimentacao } from "@/contexts/NovaMovimentacaoContext";
 import Modal from "../ui/modal";
 import { ButtonPages } from "../ui/buttonPages";
-import { getErrorMessage, setupAPIClient } from "@/services/api";
+import {
+  IMPORT_ACCEPT,
+  downloadImportTemplate,
+  notifyImportResult,
+  uploadImportFile,
+} from "@/services/files";
+import { getErrorMessage } from "@/services/api";
 import { AxiosError } from "axios";
 import { toast } from "react-toastify";
 import BrandLogo from "@/component/brand/BrandLogo";
@@ -42,6 +48,7 @@ const MOBILE_NAV = [
   { href: "/dashboard", label: "Início", icon: MdHome },
   { href: "/movimentacoes", label: "Mov.", icon: MdSwapHoriz },
   { href: "/movimentacoes", label: "Nova", icon: MdAdd, primary: true },
+  { href: "/importacao", label: "Importar", icon: MdUploadFile },
   { href: "/ai", label: "IA", icon: MdAutoAwesome, ai: true },
   { label: "Menu", icon: MdMenu, menu: true },
 ] as const;
@@ -89,43 +96,20 @@ export default function MenuLateral() {
   }, [mobileMenuOpen]);
 
   useEffect(() => {
-    if (router.pathname === "/importacao" && !tutorial?.active) {
-      setIsModalExcel(true);
-    }
-  }, [router.pathname, tutorial?.active]);
-
-  useEffect(() => {
     tutorial?.registerImportModalOpener(() => setIsModalExcel(true));
   }, [tutorial]);
 
+  // Fechar o modal apenas fecha: em /importacao o usuário fica na página,
+  // que agora tem upload próprio (o redirect para /dashboard expulsava o usuário).
   const handleCloseExcel = () => {
     setIsModalExcel(false);
     setSelectedFile(null);
-    if (router.pathname === "/importacao") {
-      void Router.push("/dashboard");
-    }
   };
 
   const downloadExcel = async () => {
     setLoadingDownloadExcel(true);
-    const apiClient = setupAPIClient();
     try {
-      const response = await apiClient.get(`/files/download-template`, {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", "modelo-conta-plus.xlsx");
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success("Download da planilha concluído.");
-    } catch (error) {
-      toast.error(
-        getErrorMessage((error as AxiosError).response?.data) ||
-          "Não foi possível baixar o modelo.",
-      );
+      await downloadImportTemplate();
     } finally {
       setLoadingDownloadExcel(false);
     }
@@ -136,65 +120,14 @@ export default function MenuLateral() {
   };
 
   const handleSendFile = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || loadingSendFileExcel) return;
     setLoadingSendFileExcel(true);
-    const apiClient = setupAPIClient();
-    const formData = new FormData();
-    formData.append("file", selectedFile);
     try {
-      const response = await apiClient.post(`/files/import-file`, formData);
+      const data = await uploadImportFile(selectedFile);
+      notifyImportResult(data);
       setSelectedFile(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
-      }
-      const data = response.data as {
-        message?: string;
-        counts?: {
-          rendas?: number;
-          dividas?: number;
-          metas?: number;
-          extratoIgnorados?: number;
-          transferencias?: number;
-          transferenciasJaRegistradas?: number;
-          transferenciasInternas?: number;
-          transferenciasInternasJaRegistradas?: number;
-          lancamentosJaRegistrados?: number;
-        };
-        possiveisTransferencias?: Array<{
-          contraparte?: string;
-          candidatos?: string[];
-        }>;
-      };
-      const c = data.counts;
-      const transferBit =
-        c != null && ((c.transferencias ?? 0) > 0 || (c.transferenciasJaRegistradas ?? 0) > 0)
-          ? `, ${c.transferencias ?? 0} transferência(s) entre pessoas conectadas${
-              c.transferenciasJaRegistradas
-                ? ` (${c.transferenciasJaRegistradas} já registrada(s))`
-                : ""
-            }`
-          : "";
-      const internalBit =
-        c != null &&
-        ((c.transferenciasInternas ?? 0) > 0 ||
-          (c.transferenciasInternasJaRegistradas ?? 0) > 0)
-          ? `, ${c.transferenciasInternas ?? 0} entre suas contas`
-          : "";
-      const matchedBit =
-        c != null && (c.lancamentosJaRegistrados ?? 0) > 0
-          ? `, ${c.lancamentosJaRegistrados} já existente(s) (ignorado/substituído)`
-          : "";
-      const detail =
-        c != null
-          ? ` (${c.rendas ?? 0} entrada(s), ${c.dividas ?? 0} saída(s) pagas${c.extratoIgnorados ? `, ${c.extratoIgnorados} ignorado(s)` : ""}${transferBit}${internalBit}${matchedBit}, ${c.metas ?? 0} meta(s)).`
-          : "";
-      toast.success((data.message ?? "Importação concluída.") + detail);
-      const ambiguous = data.possiveisTransferencias ?? [];
-      if (ambiguous.length > 0) {
-        toast.info(
-          `${ambiguous.length} lançamento(s) podem ser transferência, mas o nome no extrato ficou ambíguo. Confira em Movimentações.`,
-          { autoClose: 9000 },
-        );
       }
       setIsModalExcel(false);
     } catch (error) {
@@ -203,10 +136,9 @@ export default function MenuLateral() {
           "Erro ao enviar o arquivo.",
         { autoClose: 9000 },
       );
+      // Em caso de erro o modal fica aberto para o usuário tentar de novo.
     } finally {
       setLoadingSendFileExcel(false);
-      setSelectedFile(null);
-      setIsModalExcel(false);
     }
   };
 
@@ -232,6 +164,17 @@ export default function MenuLateral() {
       <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 flex-col border-r border-white/[0.08] bg-cp-card/95 backdrop-blur-xl lg:flex">
         <div className="border-b border-white/[0.08] px-4 py-4">
           <BrandLogo size="default" href="/dashboard" />
+        </div>
+
+        <div className="px-3 pt-4">
+          <button
+            type="button"
+            onClick={openNovaMovimentacao}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-dash to-brand-600 px-3 py-2.5 text-sm font-semibold text-white shadow-glow transition hover:brightness-110 active:scale-[0.99]"
+          >
+            <MdAdd size={20} />
+            Nova movimentação
+          </button>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -433,7 +376,7 @@ export default function MenuLateral() {
             </label>
             <input
               type="file"
-              accept=".xlsx,.xls,.csv,.ofx,.pdf"
+              accept={IMPORT_ACCEPT}
               id="file_input"
               onChange={handleFileChange}
               disabled={loadingSendFileExcel}
