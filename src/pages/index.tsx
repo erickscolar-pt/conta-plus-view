@@ -275,6 +275,10 @@ export default function Home() {
                     <FaWandMagicSparkles />
                     Plano pago · Conta+ AI Premium
                   </p>
+                  <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-cp-card px-3 py-1.5 text-xs font-semibold text-white">
+                    <img src="/logos/chatgpt.svg" alt="ChatGPT" className="h-4 w-4" />
+                    Com tecnologia ChatGPT
+                  </p>
                   <h2 className="mt-3 text-2xl font-bold text-white sm:text-4xl">
                     Consultor financeiro online que conhece suas contas
                   </h2>
@@ -308,6 +312,124 @@ export default function Home() {
                     <MdArrowForward />
                   </Link>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Integração Muse */}
+          <section id="muse" className="scroll-mt-20 border-t border-white/[0.08] py-12 sm:py-24">
+            <div className="mx-auto max-w-6xl px-3 sm:px-6">
+              <div className="mx-auto max-w-3xl text-center">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-cp-card px-3 py-1.5 text-xs font-semibold text-white">
+                    <img src="/logos/meta-ai.svg" alt="Meta AI" className="h-4 w-4" />
+                    Muse by Meta
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-white px-3 py-1.5">
+                    <img src="/logos/meta.svg" alt="Meta" className="h-3.5 w-auto" />
+                  </span>
+                </div>
+                <h2 className="mt-5 text-2xl font-bold text-white sm:text-4xl">
+                  Conecte o Conta+ ao Muse
+                </h2>
+                <p className="mt-4 text-cp-muted">
+                  Converse com suas finanças no assistente Muse, da Meta: pergunte sobre
+                  gastos, metas e dívidas e receba respostas com base nos seus lançamentos
+                  reais — sem digitar nada duas vezes.
+                </p>
+              </div>
+
+              <div className="mt-10 grid items-start gap-6 lg:grid-cols-2">
+                <div className="rounded-3xl border border-white/[0.08] bg-cp-card p-6 sm:p-8">
+                  <div className="flex items-center gap-2">
+                    <img src="/logos/meta-ai.svg" alt="Meta AI" className="h-6 w-6" />
+                    <p className="text-sm font-semibold text-white">Muse</p>
+                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                      Conectado ao Conta+
+                    </span>
+                  </div>
+                  <div className="mt-5 space-y-3">
+                    <div className="ml-auto max-w-[85%] rounded-2xl bg-primary/20 px-4 py-3 text-sm text-white ring-1 ring-primary/25">
+                      Quanto gastei com delivery este mês?
+                    </div>
+                    <div className="max-w-[90%] rounded-2xl bg-cp-card-secondary px-4 py-3 text-sm leading-relaxed text-cp-muted">
+                      Você gastou R$ 486 com delivery em dezembro — 12% da sua renda. Se
+                      reduzir 2 pedidos por semana, libera cerca de R$ 280/mês para suas
+                      metas.
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <ol className="space-y-4">
+                    {[
+                      {
+                        step: "1",
+                        title: "Crie sua conta grátis",
+                        desc: "Nome, e-mail e senha. Sem cartão, sem pegadinha.",
+                      },
+                      {
+                        step: "2",
+                        title: "Gere sua chave de API",
+                        desc: "Em Meu perfil → Chaves de API, crie uma chave com o nome Muse.",
+                      },
+                      {
+                        step: "3",
+                        title: "Cole o contexto no Muse",
+                        desc: "Copie o texto pronto do seu perfil e cole na conversa com o Muse.",
+                      },
+                    ].map((item) => (
+                      <li key={item.step} className="flex gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
+                          {item.step}
+                        </span>
+                        <div>
+                          <p className="text-sm font-semibold text-white">{item.title}</p>
+                          <p className="mt-0.5 text-sm text-cp-muted">{item.desc}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-cp-subtle">
+                    Escopos da chave
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {[
+                      "dashboard:read",
+                      "transacoes:read",
+                      "transacoes:write",
+                      "metas:write",
+                      "categorias:read",
+                    ].map((scope) => (
+                      <code
+                        key={scope}
+                        className="rounded-lg border border-white/[0.08] bg-black/40 px-2.5 py-1 text-xs text-brand-300"
+                      >
+                        {scope}
+                      </code>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-cp-subtle">
+                    A chave só acessa os escopos concedidos. Você pode rotacionar ou revogar
+                    a qualquer momento no seu perfil.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <Link
+                  href="/manual#integracao-muse"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-dash to-brand-600 px-8 py-3.5 text-sm font-semibold text-white shadow-glow transition hover:brightness-110"
+                >
+                  Ver o passo a passo
+                  <MdArrowForward />
+                </Link>
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-cp-card px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-white/[0.04]"
+                >
+                  Criar conta grátis
+                </Link>
               </div>
             </div>
           </section>
@@ -550,6 +672,9 @@ export default function Home() {
                 </Link>
                 <Link href="/manual" className="transition hover:text-brand-400">
                   Ajuda
+                </Link>
+                <Link href="/manual#integracao-muse" className="transition hover:text-brand-400">
+                  Integração Muse
                 </Link>
               </div>
               <p className="text-center text-sm text-slate-600">
