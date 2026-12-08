@@ -17,6 +17,7 @@ import CancelAccountPanel from "@/component/account/CancelAccountPanel";
 import ResetFinancialPanel from "@/component/account/ResetFinancialPanel";
 import ImportSettingsPanel from "@/component/account/ImportSettingsPanel";
 import ApiKeysPanel from "@/component/account/ApiKeysPanel";
+import MuseContextPanel from "@/component/account/MuseContextPanel";
 
 export type PendingInviteSummary = {
   inviterUserId: number;
@@ -482,6 +483,7 @@ export default function Perfil({ usuario, invitesSummary }: Usuarios) {
               </section>
 
               <ApiKeysPanel />
+              <MuseContextPanel />
               <ImportSettingsPanel />
               <CancelAccountPanel />
               <ResetFinancialPanel />
