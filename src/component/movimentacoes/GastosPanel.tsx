@@ -81,6 +81,8 @@ export default function GastosPanel({
   const [tipoDividaSelected, setTipoDividaSelected] = useState("");
   const [tipoDividaEditSelected, setTipoDividaEditSelected] = useState(0);
   const [createValor, setCreateValor] = useState(0);
+  /** Data escolhida no Calendar do modal de criação (o submit agora é explícito). */
+  const [createDate, setCreateDate] = useState<Date | null>(null);
   const [refDebt, setRefDebt] = useState(0);
   const [editValorDebt, setEditValorDebt] = useState(0);
   const [createNomeDivida, setCreateNomeDivida] = useState("");
@@ -515,7 +517,8 @@ export default function GastosPanel({
     }
   }
 
-  async function createDivida(date: Date) {
+  async function createDivida(date: Date | null) {
+    if (loading) return;
     setLoading(true);
     if (
       !createNomeDivida ||
@@ -541,13 +544,15 @@ export default function GastosPanel({
     }
 
     const apiClient = setupAPIClient();
-    date.setDate(date.getDate() + 1);
-    date.setHours(0, 0, 0, 0);
+    // Clona a data: o estado createDate não pode ser mutado.
+    const normalizedDate = new Date(date);
+    normalizedDate.setDate(normalizedDate.getDate() + 1);
+    normalizedDate.setHours(0, 0, 0, 0);
 
     const requestData: RequestData = {
       nome_divida: createNomeDivida,
       valor: createValor,
-      data_inclusao: date,
+      data_inclusao: normalizedDate,
       tipoDividaId: +tipoDividaSelected,
     };
 
@@ -566,6 +571,7 @@ export default function GastosPanel({
       await apiClient.post(`/dividas`, requestData);
       setSelectedValue("");
       setCreateNomeDivida("");
+      setCreateDate(null);
       setCreateValor(0);
       setCreateVinculo("");
       setTipoDividaSelected("");
@@ -591,6 +597,7 @@ export default function GastosPanel({
   };
   const handleCloseCreate = () => {
     setIsModalCreate(false);
+    setCreateDate(null);
   };
 
   const fetchDividas = useCallback(async () => {
@@ -1233,11 +1240,18 @@ export default function GastosPanel({
           </div>
           <Calendar
             colorButton="#dc2626"
-            textButton="Salvar"
+            hideButton
             hideType={true}
             type={"day"}
-            onDateSelect={(date) => createDivida(date)}
+            onDateChange={(date) => setCreateDate(date)}
           />
+          <Button
+            loading={loading}
+            variant="expense"
+            onClick={() => void createDivida(createDate)}
+          >
+            Salvar
+          </Button>
         </div>
       </Modal>
     </>

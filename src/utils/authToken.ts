@@ -2,6 +2,9 @@ import { jwtDecode } from 'jwt-decode';
 
 export const AUTH_COOKIE = '@nextauth.token';
 
+/** Cookie httpOnly do refresh token (30 dias). Ver `src/utils/authCookies.ts`. */
+export const REFRESH_COOKIE = '@nextauth.refresh_token';
+
 export function normalizeAuthToken(raw: string | undefined | null): string | undefined {
   if (!raw?.trim()) return undefined;
   try {

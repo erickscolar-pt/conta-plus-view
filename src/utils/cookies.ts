@@ -1,7 +1,11 @@
 import type { GetServerSidePropsContext } from 'next';
 import { AUTH_COOKIE } from './authToken';
+import {
+  serializeExpiredAuthCookie,
+  serializeExpiredRefreshCookie,
+} from './authCookies';
 
-function parseCookieHeader(cookieHeader?: string): Record<string, string> {
+export function parseCookieHeader(cookieHeader?: string): Record<string, string> {
   const parsed: Record<string, string> = {};
   const cookies = cookieHeader?.split(';') ?? [];
 
@@ -28,7 +32,11 @@ export function parseRequestCookies(ctx?: GetServerSidePropsContext) {
 }
 
 export function clearAuthCookie(ctx: GetServerSidePropsContext) {
-  const expiredCookie = `${AUTH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly`;
+  const host = ctx.req.headers.host;
+  const expiredCookies = [
+    serializeExpiredAuthCookie(host),
+    serializeExpiredRefreshCookie(host),
+  ];
   const currentHeader = ctx.res.getHeader('Set-Cookie');
   const cookies = Array.isArray(currentHeader)
     ? currentHeader
@@ -36,5 +44,5 @@ export function clearAuthCookie(ctx: GetServerSidePropsContext) {
       ? [String(currentHeader)]
       : [];
 
-  ctx.res.setHeader('Set-Cookie', [...cookies, expiredCookie]);
+  ctx.res.setHeader('Set-Cookie', [...cookies, ...expiredCookies]);
 }

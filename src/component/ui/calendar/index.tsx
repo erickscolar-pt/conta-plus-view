@@ -2,7 +2,13 @@ import React, { useEffect, useState } from "react";
 import { MdCalendarMonth, MdToday } from "react-icons/md";
 
 interface CalendarProps {
-  onDateSelect: (date: Date, type: "day" | "month") => void;
+  onDateSelect?: (date: Date, type: "day" | "month") => void;
+  /**
+   * Chamado sempre que a data muda no input (ou é limpa), sem esperar o
+   * clique no botão. Permite guardar a data em estado e ter um submit
+   * explícito fora do Calendar.
+   */
+  onDateChange?: (date: Date | null) => void;
   type?: "day" | "month";
   hideType?: boolean;
   hideButton?: boolean;
@@ -14,6 +20,7 @@ export default function Calendar({
   colorButton,
   textButton,
   onDateSelect,
+  onDateChange,
   hideType = false,
   hideButton = false,
   type,
@@ -26,21 +33,31 @@ export default function Calendar({
   const handleSelectType = (t: "day" | "month") => {
     setSelectedType(t);
     setSelectedDate("");
+    onDateChange?.(null);
   };
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedDate(e.target.value);
+    const value = e.target.value;
+    setSelectedDate(value);
+    if (!value) {
+      onDateChange?.(null);
+      return;
+    }
+    const parsed = new Date(value);
+    onDateChange?.(Number.isNaN(parsed.getTime()) ? null : parsed);
   };
 
   const handleSelectDate = () => {
     if (!selectedDate) return;
     const date = new Date(selectedDate);
-    onDateSelect(date, selectedType);
+    onDateSelect?.(date, selectedType);
   };
 
   useEffect(() => {
     setSelectedType(type || "day");
     setSelectedDate("");
+    onDateChange?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type]);
 
   const inactiveTab =

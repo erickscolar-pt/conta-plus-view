@@ -25,8 +25,37 @@ function isPublicAuthRequest(url?: string) {
     path.includes('auth/verify-email') ||
     path.includes('auth/resend-verification') ||
     path.includes('auth/forgot-password') ||
-    path.includes('auth/reset-password')
+    path.includes('auth/reset-password') ||
+    path.includes('auth/refresh')
   );
+}
+
+type RetryableRequestConfig = {
+  _retry?: boolean;
+};
+
+/**
+ * Promise compartilhada da renovação em curso: várias instâncias do axios
+ * (setupAPIClient cria uma por chamada) que recebem 401 ao mesmo tempo
+ * aguardam o mesmo refresh, em vez de disparar um cada.
+ */
+let refreshPromise: Promise<void> | null = null;
+
+function refreshAccessToken(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post('/api/auth/refresh')
+      .then(() => undefined)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+function logoutAndRedirectToLogin() {
+  axios.post('/api/auth/logout').catch(() => undefined)
+  Router.push('/login')
 }
 
 export function setupAPIClient(ctx?: GetServerSidePropsContext) {
@@ -48,8 +77,21 @@ export function setupAPIClient(ctx?: GetServerSidePropsContext) {
       const status = error.response?.status
       if (status === 401 && !isPublicAuthRequest(error.config?.url)) {
         if (typeof window !== 'undefined') {
-          axios.post('/api/auth/logout').catch(() => undefined)
-          Router.push('/login')
+          const config = error.config as
+            | (typeof error.config & RetryableRequestConfig)
+            | undefined;
+          if (config && !config._retry) {
+            // Access expirado: tenta renovar uma vez e repete a chamada original.
+            // O token novo já vem por cookie httpOnly e o proxy o reinjeta.
+            config._retry = true;
+            return refreshAccessToken()
+              .then(() => api(config))
+              .catch(() => {
+                logoutAndRedirectToLogin();
+                return Promise.reject(error);
+              });
+          }
+          logoutAndRedirectToLogin();
         } else {
           return Promise.reject(new AuthTokenError())
         }
