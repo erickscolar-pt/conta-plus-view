@@ -1,47 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-
-const AUTH_COOKIE = '@nextauth.token';
-
-function getApiBaseUrl() {
-  const url = process.env.NEXT_PUBLIC_API_URL;
-  if (!url) {
-    throw new Error('NEXT_PUBLIC_API_URL environment variable is required.');
-  }
-  return url.replace(/\/+$/, '');
-}
-
-function cookieDomain(req: NextApiRequest): string | undefined {
-  if (process.env.NODE_ENV !== 'production') return undefined;
-
-  const host = req.headers.host?.split(':')[0]?.toLowerCase() ?? '';
-  const configured = (process.env.AUTH_COOKIE_DOMAIN || '.contaplus.app.br').toLowerCase();
-  const bare = configured.replace(/^\./, '');
-
-  if (host === bare || host.endsWith(`.${bare}`)) {
-    return configured.startsWith('.') ? configured : `.${configured}`;
-  }
-
-  return undefined;
-}
-
-function serializeAuthCookie(token: string, req: NextApiRequest) {
-  const parts = [
-    `${AUTH_COOKIE}=${token}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${60 * 60 * 24}`,
-  ];
-
-  const domain = cookieDomain(req);
-  if (domain) parts.push(`Domain=${domain}`);
-
-  if (process.env.NODE_ENV === 'production') {
-    parts.push('Secure');
-  }
-
-  return parts.join('; ');
-}
+import { serializeAuthCookie, serializeRefreshCookie } from '@/utils/authCookies';
+import { getApiBaseUrl } from '@/utils/serverRefresh';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -66,16 +25,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return;
     }
 
-    const { token, ...user } = data;
+    const { token, refreshToken, ...user } = data;
     if (!token) {
       res.status(502).json({ message: 'Token não retornado pela API.' });
       return;
     }
 
-    res.setHeader(
-      'Set-Cookie',
-      serializeAuthCookie(token, req),
-    );
+    const host = req.headers.host;
+    const cookies = [serializeAuthCookie(token, host)];
+    // O refresh token só vem após o deploy do backend com refresh (PR #12).
+    // Sem ele, o login continua funcionando como antes, só sem renovação.
+    if (typeof refreshToken === 'string' && refreshToken) {
+      cookies.push(serializeRefreshCookie(refreshToken, host));
+    }
+
+    res.setHeader('Set-Cookie', cookies);
 
     res.status(200).json(user);
   } catch {
