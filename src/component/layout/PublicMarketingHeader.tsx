@@ -6,6 +6,7 @@ import BrandLogo from "@/component/brand/BrandLogo";
 const NAV_LINKS = [
   { href: "#gratis", label: "Grátis" },
   { href: "#consultor-ia", label: "Consultor IA" },
+  { href: "#muse", label: "Muse" },
   { href: "#planos", label: "Planos" },
 ] as const;
 
