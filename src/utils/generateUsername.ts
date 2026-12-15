@@ -52,6 +52,22 @@ export function buildUsernameCandidates(nome: string, email: string): string[] {
   return out;
 }
 
+/**
+ * Gera o username localmente, sem consultar o backend.
+ * A checagem de disponibilidade (user/verify-username) passou a exigir
+ * autenticação no PR #14 do backend (anti-enumeração), então o cadastro não
+ * pode mais reservar um username "livre" antes de criar a conta. O sufixo
+ * aleatório curto torna colisão improvável; se acontecer, o backend
+ * (username @unique) responde a mensagem genérica anti-enumeração no signup,
+ * sem revelar se o conflito foi de e-mail ou de username.
+ */
+export function generateUsername(nome: string, email: string): string {
+  const [first] = buildUsernameCandidates(nome.trim(), email.trim());
+  const base = (first || "usuario_contaplus").slice(0, 57);
+  const suffix = Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+  return `${base}_${suffix}`.slice(0, 64);
+}
+
 export async function reserveUniqueUsername(
   nome: string,
   email: string,

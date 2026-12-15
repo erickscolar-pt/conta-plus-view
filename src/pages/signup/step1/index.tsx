@@ -5,10 +5,9 @@ import { MdEmail, MdPerson } from "react-icons/md";
 import { toast } from "react-toastify";
 import Router from "next/router";
 import { validateEmail } from "@/helper";
-import { setupAPIClient } from "@/services/api";
 import SignupLayout from "@/component/layout/SignupLayout";
 import SignupField, { signupInputClass } from "@/component/signup/SignupField";
-import { reserveUniqueUsername } from "@/utils/generateUsername";
+import { generateUsername } from "@/utils/generateUsername";
 
 interface Step1Props {
   userData: {
@@ -34,17 +33,8 @@ export default function Step1({
   const [email, setEmail] = useState(userData.email || "");
   const [nome, setNome] = useState(userData.nome || "");
   const [acceptTerms, setAcceptTerms] = useState(userData.acceptTerms || false);
-  const [busy, setBusy] = useState(false);
 
-  const isUsernameAvailable = async (value: string): Promise<boolean> => {
-    const apiClient = setupAPIClient();
-    const { data } = await apiClient.post<boolean>("user/verify-username", {
-      username: value,
-    });
-    return data === true;
-  };
-
-  const handleNext = async () => {
+  const handleNext = () => {
     if (nome.trim() === "" || email.trim() === "") {
       toast.warning("Preencha seu nome e e-mail para prosseguir.", {
         position: toast.POSITION.TOP_CENTER,
@@ -64,32 +54,14 @@ export default function Step1({
       return;
     }
 
-    setBusy(true);
-    try {
-      const emailFree = await isUsernameAvailable(email.trim());
-      if (!emailFree) {
-        toast.error("Este e-mail já está cadastrado.", {
-          position: toast.POSITION.TOP_CENTER,
-        });
-        return;
-      }
+    // Sem checagem de e-mail/username no backend neste passo: a rota
+    // user/verify-username exige autenticação desde o PR #14 do backend
+    // (anti-enumeração). O username é gerado localmente com sufixo e quem
+    // já tem conta descobre no passo final, com a mensagem genérica.
+    const username = generateUsername(nome.trim(), email.trim());
 
-      const username = await reserveUniqueUsername(
-        nome.trim(),
-        email.trim(),
-        isUsernameAvailable,
-      );
-
-      setUserData(nome.trim(), email.trim(), username, acceptTerms);
-      nextStep();
-    } catch {
-      toast.error(
-        "Não foi possível validar seus dados ou gerar um usuário. Tente novamente.",
-        { position: toast.POSITION.TOP_CENTER },
-      );
-    } finally {
-      setBusy(false);
-    }
+    setUserData(nome.trim(), email.trim(), username, acceptTerms);
+    nextStep();
   };
 
   return (
@@ -167,11 +139,10 @@ export default function Step1({
           <button
             type="button"
             onClick={handleNext}
-            disabled={busy}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-dash to-brand-600 px-6 py-3.5 text-sm font-semibold text-white shadow-glow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-dash to-brand-600 px-6 py-3.5 text-sm font-semibold text-white shadow-glow transition hover:brightness-110"
           >
-            {busy ? "Validando..." : "Continuar"}
-            {!busy ? <FaArrowRight className="text-sm" /> : null}
+            Continuar
+            <FaArrowRight className="text-sm" />
           </button>
         </div>
       </div>
