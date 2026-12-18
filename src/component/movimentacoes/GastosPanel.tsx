@@ -216,6 +216,24 @@ export default function GastosPanel({
     deletableOnPage.length > 0 &&
     deletableOnPage.every((d) => selectedIds.has(d.id));
 
+  const selectedTotal = useMemo(
+    () =>
+      dividas
+        .filter((d) => selectedIds.has(d.id))
+        .reduce((acc, d) => acc + (d.quantoVouPagar || 0), 0),
+    [dividas, selectedIds],
+  );
+
+  /** Saídas em aberto no filtro atual (sem transferências), para "marcar todas do período". */
+  const openInFilter = useMemo(
+    () => filteredDividas.filter((d) => !d.payment && !isTransferenciaGasto(d)),
+    [filteredDividas],
+  );
+  const openInFilterTotal = useMemo(
+    () => openInFilter.reduce((acc, d) => acc + (d.quantoVouPagar || 0), 0),
+    [openInFilter],
+  );
+
   function toggleSelect(id: number, next: boolean) {
     setSelectedIds((prev) => {
       const copy = new Set(prev);
@@ -470,6 +488,58 @@ export default function GastosPanel({
         e instanceof AxiosError
           ? getErrorMessage(e.response?.data)
           : "Não foi possível excluir as saídas.",
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkSetPaid(
+    check: boolean,
+    ids: number[],
+    scopeLabel: string,
+    totalValue: number,
+  ) {
+    if (ids.length === 0) return;
+    const actionLabel = check ? "pagas" : "em aberto";
+    if (
+      !window.confirm(
+        `Marcar ${ids.length} saída(s) ${scopeLabel} como ${actionLabel}? ` +
+          `Total: ${formatCurrency(totalValue)}. ` +
+          (check
+            ? "Você pode desfazer depois selecionando e marcando como em aberto."
+            : "Você pode desfazer depois selecionando e marcando como pagas."),
+      )
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      // O endpoint aceita até 500 ids por chamada; envia em lotes.
+      let updated = 0;
+      let failed = 0;
+      for (let i = 0; i < ids.length; i += 500) {
+        const chunk = ids.slice(i, i + 500);
+        const { data } = await setupAPIClient().post<{
+          updated: number;
+          failed: number[];
+        }>("/dividas/bulk-payment", { ids: chunk, payment: check });
+        updated += data.updated ?? 0;
+        failed += data.failed?.length ?? 0;
+      }
+      toast.success(
+        failed > 0
+          ? `${updated} marcada(s) como ${actionLabel}; ${failed} falharam.`
+          : `${updated} saída(s) marcada(s) como ${actionLabel}.`,
+      );
+      setSelectedIds(new Set());
+      await fetchDividas();
+      onDataMutated?.();
+    } catch (e: unknown) {
+      toast.error(
+        e instanceof AxiosError
+          ? getErrorMessage(e.response?.data)
+          : "Não foi possível atualizar as saídas.",
       );
     } finally {
       setBulkBusy(false);
@@ -924,11 +994,59 @@ export default function GastosPanel({
                   </>
                 }
               />
+              {openInFilter.length > 0 ? (
+                <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() =>
+                      void handleBulkSetPaid(
+                        true,
+                        openInFilter.map((d) => d.id),
+                        "em aberto do período/filtro atual",
+                        openInFilterTotal,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-60"
+                  >
+                    {bulkBusy
+                      ? "Processando…"
+                      : `Marcar todas do período como pagas (${openInFilter.length})`}
+                  </button>
+                </div>
+              ) : null}
               <BulkActionBar
                 selectedCount={selectedIds.size}
                 itemLabel="saída"
+                selectedTotalLabel={formatCurrency(selectedTotal)}
                 busy={bulkBusy}
                 onClear={() => setSelectedIds(new Set())}
+                actions={[
+                  {
+                    label: "Marcar como pagas",
+                    variant: "primary",
+                    icon: "check",
+                    onClick: () =>
+                      void handleBulkSetPaid(
+                        true,
+                        Array.from(selectedIds),
+                        "selecionada(s)",
+                        selectedTotal,
+                      ),
+                  },
+                  {
+                    label: "Marcar como em aberto",
+                    variant: "secondary",
+                    icon: "undo",
+                    onClick: () =>
+                      void handleBulkSetPaid(
+                        false,
+                        Array.from(selectedIds),
+                        "selecionada(s)",
+                        selectedTotal,
+                      ),
+                  },
+                ]}
                 onConfirmAction={() => void handleBulkDelete()}
               />
               {(searchQuery.trim() ||
